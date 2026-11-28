@@ -58,7 +58,7 @@ Page chat owns: `public/`, `tools/build_index.py`, `configurator/` (and its Host
 1. **Legacy Ohio box: removed Nov 28, 2026** (Justin). Root `/Custom_FFG_{1,3,6}hr.kmz` disappear at the next deploy. `CLAUDE.md` still has the stale ground rule "Never break existing URLs: justingehrts.github.io/ffg/..."; it needs Justin's edit.
 2. **The old `justingehrts/ffg` repo:** its workflow was **disabled on Nov 23, 2026** (it kept failing on the deploy flake and nothing uses it). Its last deployed pages still resolve, frozen. Archiving the repo is optional and not done. Re-enable under that repo's Actions tab if ever needed.
 3. **Hourly trigger:** Justin confirmed Nov 28 it works. Check the HostGator cron line is gone (duplicates are harmless but wasteful). Token expiry reminder: see `docs/CRON.md`.
-4. Not verified: how the sample/preset colors look inside Max on air; the market boxes are "accepted as drafts" and Justin may adjust them later.
+4. Not verified: how the sample/preset colors look inside Max on air; the market boxes are "final for now" (Justin, Nov 28; Flagstaff and Bryan-College Station were hand-sized) and he may adjust them later.
 
 ## Project manager
 Justin tracks to-dos at https://justin-project-manager.fly.dev. `CLAUDE.md` has the exact command shapes: read open follow-ups for `justingehrts/max-tools` at the start of a session, and log loose ends there.

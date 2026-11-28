@@ -186,3 +186,6 @@ These apps run on Streamlit Community Cloud; idle apps sleep and take ~30 s to w
 
 ## Legacy Ohio box removed (Nov 28, 2026, Justin)
 The root-level `Custom_FFG_{1,3,6}hr.kmz` (Ohio box, ORIGINAL ramp) are no longer built or expected. Earlier lines about keeping them are history.
+
+## Market boxes final for now (Nov 28, 2026, Justin)
+The 54 boxes in `markets.json` are called final for now (earlier: "accepted as drafts"). Still adjustable by editing the numbers. Not yet checked on air in Max.
