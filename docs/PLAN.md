@@ -183,3 +183,6 @@ These apps run on Streamlit Community Cloud; idle apps sleep and take ~30 s to w
 - In image comparisons, fully transparent pixels differ in RGB (white vs black) but are invisible: composite over a background.
 - GitHub Pages deploy replaces the whole site: a partial site means missing files for Max. Fail before deploy instead.
 - The record-dot script re-learns the same ~3 unknown station ids every run when `stations.csv` is not committed back.
+
+## Legacy Ohio box removed (Nov 28, 2026, Justin)
+The root-level `Custom_FFG_{1,3,6}hr.kmz` (Ohio box, ORIGINAL ramp) are no longer built or expected. Earlier lines about keeping them are history.

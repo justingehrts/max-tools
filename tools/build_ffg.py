@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build flash-flood-guidance KMZs for every market (and the legacy Ohio box).
+"""Build flash-flood-guidance KMZs for every market.
 
     python tools/build_ffg.py --site site [--grib file.grib2] [--only columbus-oh] [--workers 4]
 
@@ -23,8 +23,6 @@ import registry
 HOURS = (1, 3, 6)
 BOUNDS = [0.0, 0.50, 0.75, 1.00, 1.50, 2.00, 3.00, 10.0]          # inches, fixed everywhere
 STANDARD = ['#6d001a', '#a20015', '#cf2920', '#ef5b3d', '#ee977e', '#ecc8c3', '#f3f3f3']   # 'Standard, refined' (default since Nov 4, 2026; tools/check_ramps.py)
-ORIGINAL = ['#67000d', '#a50f15', '#cb181d', '#ef3b2c', '#fc9272', '#fff5f0', '#d9d9d9']   # the look before Nov 2026; kept for the legacy Ohio box
-LEGACY_BOX = (-85.0, 38.0, -80.0, 42.0)                              # the live Ohio files: never change
 SIGMA = 0.6
 MARGIN = 0.5                                                         # degrees of extra grid kept around a box
 WPC = 'https://ftp-wpc.ncep.noaa.gov/workoff/ffg/'
@@ -244,14 +242,12 @@ def make_jobs(root, site, stamp, only=None):
     custom = {c['market']: c['ffg']['colors'] for c in configs if c.get('ffg')}
     problems = [{'id': who, 'message': msg} for who, msg in mp + cp]
     if not markets or any(p['id'] is None for p in problems):
-        # A whole registry file is unreadable: build only the legacy box; carry_over keeps every market's
+        # A whole registry file is unreadable: build nothing; carry_over keeps every market's
         # last published files (with their last good colors) and the run ends red.
         print('::error::A registry file is unreadable; market FFG files were not rebuilt (last published copies are kept).')
         markets = {}
     jobs = []
     for h in HOURS:
-        if not only:
-            jobs.append((f'Custom_FFG_{h}hr.kmz', h, LEGACY_BOX, ORIGINAL, stamp, str(site)))   # drop-in for the old Ohio URLs
         for mid, m in markets.items():
             if only and mid != only: continue
             jobs.append((f'markets/{mid}/Custom_FFG_{h}hr.kmz', h, tuple(m['bounds']), custom.get(mid, STANDARD), stamp, str(site)))
@@ -284,6 +280,9 @@ def main():
     built = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     stamp = f'Built {built} from {gid} (RFC cycle {G["valid"][:8]} {G["valid"][8:]} UTC)'
     jobs, problems, n_custom = make_jobs(a.root, site, stamp, a.only)
+    if not jobs:
+        print('::error::No markets to build (registry unreadable or --only matched nothing); last published files are kept.')
+        return 1
     for p in problems:
         print(f'::warning::Registry problem with {p["id"] or "the file"}: {p["message"]}')
     print(f'{gid}: grids ready in {time.time()-t0:.1f}s; rendering {len(jobs)} KMZs ({n_custom} custom ramps) on {a.workers} workers')

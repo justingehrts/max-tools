@@ -9,12 +9,11 @@ for flash flooding in 1, 3 or 6 hours) as colored contour bands over a 16:9 map 
 customize its colors (or hide bands) in the private configurator, otherwise it gets the Standard ramp. One config per market, shared by its stations.
 
     https://justingehrts.github.io/max-tools/markets/<market-id>/Custom_FFG_1hr.kmz      (also 3hr, 6hr; 54 markets x 3 = 162)
-    https://justingehrts.github.io/max-tools/Custom_FFG_1hr.kmz                          (also 3hr, 6hr; legacy Ohio box, see "Open questions")
     https://justingehrts.github.io/max-tools/ffg/status.json                             (last run; see below)
     https://justingehrts.github.io/max-tools/markets/<market-id>/bins_1hr.png            (also 3hr, 6hr; preview bin maps for the configurator)
     https://justingehrts.github.io/max-tools/lines/<market-id>.json                      (county/state lines for the preview; from static/lines/)
 
-A normal run writes 165 KMZs (162 + 3 legacy) in about 30 seconds on the runner.
+A normal run writes 162 KMZs in about 30 seconds on the runner. (The legacy Ohio box at the site root was removed Nov 28, 2026 at Justin's OK.)
 
 ## Where things live
 | Path | What |
@@ -56,9 +55,9 @@ FFG chat owns: `tools/build_ffg.py`, `tools/carry_over.py`, `tools/expected.py`,
 Page chat owns: `public/`, `tools/build_index.py`, `configurator/` (and its HostGator deploy), `content/` (help text and screenshots), the app tabs. Changing a shared contract (`lib.js` presets, `configs.json` schema, `status.json` fields) means telling the other chat.
 
 ## Open questions and loose ends
-1. **Legacy Ohio box at the site root** (`/Custom_FFG_{1,3,6}hr.kmz`, ORIGINAL ramp, box -85,38,-80,42). Built only as a drop-in for the old `justingehrts.github.io/ffg/` addresses. Justin says Max no longer uses the old addresses, so these are probably removable (then drop them from `build_ffg.py` and `expected.py`). Ask him. `CLAUDE.md` still has a ground rule "Never break existing URLs: justingehrts.github.io/ffg/..."; it is stale now that the old repo is retired and needs his edit.
+1. **Legacy Ohio box: removed Nov 28, 2026** (Justin). Root `/Custom_FFG_{1,3,6}hr.kmz` disappear at the next deploy. `CLAUDE.md` still has the stale ground rule "Never break existing URLs: justingehrts.github.io/ffg/..."; it needs Justin's edit.
 2. **The old `justingehrts/ffg` repo:** its workflow was **disabled on Nov 23, 2026** (it kept failing on the deploy flake and nothing uses it). Its last deployed pages still resolve, frozen. Archiving the repo is optional and not done. Re-enable under that repo's Actions tab if ever needed.
-3. **Hourly trigger:** confirm cron-job.org keeps firing at :45 and that the HostGator cron line has been deleted (duplicate runs are harmless but wasteful). Token expiry reminder: see `docs/CRON.md`.
+3. **Hourly trigger:** Justin confirmed Nov 28 it works. Check the HostGator cron line is gone (duplicates are harmless but wasteful). Token expiry reminder: see `docs/CRON.md`.
 4. Not verified: how the sample/preset colors look inside Max on air; the market boxes are "accepted as drafts" and Justin may adjust them later.
 
 ## Project manager
