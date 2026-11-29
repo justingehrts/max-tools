@@ -6,6 +6,10 @@
     { "id": "graph-maker", "name": "Graph Maker", "url": "https://maxgraphmaker.streamlit.app/",
       "tagline": "Chart graphics and climate charts as transparent PNGs for Max." },
     { "id": "gridded-climo", "name": "Gridded Climo", "url": "https://gridded-climo.streamlit.app/",
-      "tagline": "Climate maps for broadcast, exported as colorized KMZ." }
+      "tagline": "Climate maps for broadcast, exported as colorized KMZ." },
+    { "id": "tornado-counter", "name": "Tornado Counter", "url": "https://dat-tornado-counter.streamlit.app/",
+      "tagline": "Surveyed NWS tornado counts by state for any date range, with a map and each tornado's details." },
+    { "id": "geotiff-to-kmz", "name": "GeoTIFF to KMZ", "url": "https://geotiff2kmz.streamlit.app/",
+      "tagline": "Turn a GeoTIFF, such as an NBM forecast grid, into a colorized KMZ map layer for Max." }
   ]
 }

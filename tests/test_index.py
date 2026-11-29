@@ -48,7 +48,9 @@ class Index(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         page = (site / 'index.html').read_text()
         for aid, url in [('astrographics', 'https://astrographics.streamlit.app/'), ('graph-maker', 'https://maxgraphmaker.streamlit.app/'),
-                         ('gridded-climo', 'https://gridded-climo.streamlit.app/')]:
+                         ('gridded-climo', 'https://gridded-climo.streamlit.app/'),
+                         ('tornado-counter', 'https://dat-tornado-counter.streamlit.app/'),
+                         ('geotiff-to-kmz', 'https://geotiff2kmz.streamlit.app/')]:
             self.assertIn(f'id="tab-{aid}" data-hash="{aid}"', page)
             self.assertRegex(page, rf'<a class="open-app" href="{re.escape(url)}" target="_blank" rel="noopener">')
             self.assertTrue((site / 'help' / f'app-{aid}.html').is_file(), aid)

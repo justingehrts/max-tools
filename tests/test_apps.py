@@ -20,7 +20,7 @@ def app(**kw):
 class Apps(unittest.TestCase):
     def test_real_file_is_valid_and_ordered(self):
         got = apps.load_apps(ROOT)
-        self.assertEqual([a['id'] for a in got], ['astrographics', 'graph-maker', 'gridded-climo'])
+        self.assertEqual([a['id'] for a in got], ['astrographics', 'graph-maker', 'gridded-climo', 'tornado-counter', 'geotiff-to-kmz'])
         for a in got:
             self.assertTrue((ROOT / 'content' / f"app-{a['id']}.md").is_file(), a['id'])
             self.assertTrue(a['url'].startswith('https://'))

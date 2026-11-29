@@ -66,14 +66,14 @@ const [PAGE, SHOTS] = process.argv.slice(2);
     ['https://justingehrts.github.io/river-flood-dots/observed_rivers.kmz', 'https://justingehrts.github.io/river-flood-dots/forecast_rivers.kmz']);
   await p.click('#panel-river tr:nth-child(2) button[data-copy]'); assert.strictEqual(await p.evaluate(() => navigator.clipboard.readText()), 'https://justingehrts.github.io/river-flood-dots/forecast_rivers.kmz');
   // every app tab, with a link out and loaded screenshots
-  for (const [id, url] of [['astrographics', 'https://astrographics.streamlit.app/'], ['graph-maker', 'https://maxgraphmaker.streamlit.app/'], ['gridded-climo', 'https://gridded-climo.streamlit.app/']]) {
+  for (const [id, url] of [['astrographics', 'https://astrographics.streamlit.app/'], ['graph-maker', 'https://maxgraphmaker.streamlit.app/'], ['gridded-climo', 'https://gridded-climo.streamlit.app/'], ['tornado-counter', 'https://dat-tornado-counter.streamlit.app/'], ['geotiff-to-kmz', 'https://geotiff2kmz.streamlit.app/']]) {
     await p.click('#tab-' + id);
     assert.strictEqual(await p.getAttribute('#panel-' + id + ' .open-app', 'href'), url);
     await p.waitForFunction(i => [...document.querySelectorAll('#panel-' + i + ' img')].every(m => m.complete), id);
     assert.strictEqual(await p.$$eval('#panel-' + id + ' img', ims => ims.filter(m => m.naturalWidth === 0).length), 0, id + ' screenshots load');
   }
   // keyboard + deep links
-  await p.focus('#tab-ffg'); await p.keyboard.press('End'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'tab-gridded-climo');
+  await p.focus('#tab-ffg'); await p.keyboard.press('End'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'tab-geotiff-to-kmz');
   const d = await ctx.newPage(); await d.goto(PAGE + (PAGE.includes('#') ? '' : '#record-dots'));
   assert.strictEqual(await d.evaluate(() => document.querySelector('[aria-selected=true]').id), 'tab-records');
   // a market sent from the private configurator (?market=) is used and remembered
@@ -106,7 +106,7 @@ const [PAGE, SHOTS] = process.argv.slice(2);
   // phone: no sideways scrolling on any tab
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const q = await phone.newPage(); await q.goto(PAGE); await q.fill('#mq', 'houston'); await q.click('#mlist button');
-  for (const t of ['ffg', 'records', 'river', 'astrographics', 'graph-maker', 'gridded-climo']) {
+  for (const t of ['ffg', 'records', 'river', 'astrographics', 'graph-maker', 'gridded-climo', 'tornado-counter', 'geotiff-to-kmz']) {
     await q.click('#tab-' + t); const w = await q.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, t + ' scrollWidth ' + w);
   }
   await q.click('#tab-ffg'); await q.screenshot({ path: SHOTS + '/public-phone.png', fullPage: true });
