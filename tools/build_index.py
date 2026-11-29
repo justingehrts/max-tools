@@ -61,9 +61,10 @@ def main():
         shutil.copytree(static, site, dirs_exist_ok=True)
 
     # Tabs: the first two are filled in by public/app.js (they depend on the chosen market); the rest are written here.
-    def tab(tid, label, hash_):
-        return f'<button role="tab" id="tab-{tid}" data-hash="{hash_}" aria-controls="panel-{tid}" aria-selected="false">{e(label)}</button>'
-    tabs = tab('ffg', 'Flash flood guidance', 'ffg') + tab('records', 'Record dots', 'record-dots') + tab('river', 'River flood dots', 'river-flood-dots')
+    # Two groups: "layers" (addresses to copy into Max) and "apps" (tools to open). Only the chosen group's tabs show.
+    def tab(tid, label, hash_, group):
+        return (f'<button role="tab" id="tab-{tid}" data-hash="{hash_}" data-group="{group}" aria-controls="panel-{tid}" aria-selected="false">{e(label)}</button>')
+    tabs = tab('ffg', 'Flash flood guidance', 'ffg', 'layers') + tab('records', 'Record dots', 'record-dots', 'layers') + tab('river', 'River flood dots', 'river-flood-dots', 'layers')
     rec_help = docs.get('record-dots-in-max', '')
     rec_help_html = f'<section class="help mdoc">{rec_help}</section>' if rec_help else ''
     river_obs = f'{RIVER_BASE}/observed_rivers.kmz'
@@ -80,7 +81,7 @@ def main():
               f'<div class="mdoc">{river_help}</div></div>')
     for ap_ in apps:
         i = ap_['id']
-        tabs += tab(i, ap_['name'], i)
+        tabs += tab(i, ap_['name'], i, 'apps')
         body = docs.get(f'app-{i}') or f'<h2>{e(ap_["name"])}</h2><p class="muted">Instructions coming soon.</p>'
         panels += (f'<div role="tabpanel" id="panel-{i}" aria-labelledby="tab-{i}" hidden>'
                    f'<p class="tagline muted">{e(ap_["tagline"])}</p>'

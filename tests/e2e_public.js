@@ -66,6 +66,12 @@ const [PAGE, SHOTS] = process.argv.slice(2);
     ['https://justingehrts.github.io/river-flood-dots/observed_rivers.kmz', 'https://justingehrts.github.io/river-flood-dots/forecast_rivers.kmz']);
   await p.click('#panel-river tr:nth-child(2) button[data-copy]'); assert.strictEqual(await p.evaluate(() => navigator.clipboard.readText()), 'https://justingehrts.github.io/river-flood-dots/forecast_rivers.kmz');
   // every app tab, with a link out and loaded screenshots
+  // two groups: only the chosen group's tabs show; each group remembers its last tab
+  assert.deepStrictEqual(await p.$$eval('[role=tab]:not([hidden])', t => t.map(x => x.id)), ['tab-ffg', 'tab-records', 'tab-river']);
+  await p.click('.grp[data-group=apps]');
+  assert.deepStrictEqual(await p.$$eval('[role=tab]:not([hidden])', t => t.map(x => x.id)), ['tab-astrographics', 'tab-graph-maker', 'tab-gridded-climo', 'tab-tornado-counter', 'tab-geotiff-to-kmz']);
+  assert.strictEqual(await p.getAttribute('.grp[data-group=apps]', 'aria-pressed'), 'true');
+  assert.strictEqual(await p.evaluate(() => document.querySelector('[aria-selected=true]').id), 'tab-astrographics');
   for (const [id, url] of [['astrographics', 'https://astrographics.streamlit.app/'], ['graph-maker', 'https://maxgraphmaker.streamlit.app/'], ['gridded-climo', 'https://gridded-climo.streamlit.app/'], ['tornado-counter', 'https://dat-tornado-counter.streamlit.app/'], ['geotiff-to-kmz', 'https://geotiff2kmz.streamlit.app/']]) {
     await p.click('#tab-' + id);
     assert.strictEqual(await p.getAttribute('#panel-' + id + ' .open-app', 'href'), url);
@@ -73,9 +79,18 @@ const [PAGE, SHOTS] = process.argv.slice(2);
     assert.strictEqual(await p.$$eval('#panel-' + id + ' img', ims => ims.filter(m => m.naturalWidth === 0).length), 0, id + ' screenshots load');
   }
   // keyboard + deep links
-  await p.focus('#tab-ffg'); await p.keyboard.press('End'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'tab-geotiff-to-kmz');
+  await p.focus('#tab-astrographics'); await p.keyboard.press('End'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'tab-geotiff-to-kmz');
+  await p.keyboard.press('ArrowRight'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'tab-astrographics');   // wraps inside the group
+  await p.click('#tab-graph-maker'); await p.click('.grp[data-group=layers]');                                                       // back to Layers: its last tab (River) returns
+  assert.strictEqual(await p.evaluate(() => document.querySelector('[aria-selected=true]').id), 'tab-river');
+  await p.click('.grp[data-group=apps]'); assert.strictEqual(await p.evaluate(() => document.querySelector('[aria-selected=true]').id), 'tab-graph-maker');
+  await p.click('.grp[data-group=layers]'); await p.focus('#tab-river'); await p.keyboard.press('Home'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'tab-ffg');
   const d = await ctx.newPage(); await d.goto(PAGE + (PAGE.includes('#') ? '' : '#record-dots'));
   assert.strictEqual(await d.evaluate(() => document.querySelector('[aria-selected=true]').id), 'tab-records');
+  const da = await ctx.newPage(); await da.goto(PAGE + '#tornado-counter');                                                          // a deep link to an app opens the Apps group
+  assert.strictEqual(await da.evaluate(() => document.querySelector('[aria-selected=true]').id), 'tab-tornado-counter');
+  assert.strictEqual(await da.getAttribute('.grp[data-group=apps]', 'aria-pressed'), 'true');
+  assert.strictEqual(await da.isVisible('#tab-ffg'), false);
   // a market sent from the private configurator (?market=) is used and remembered
   const l = await ctx.newPage(); await l.goto(PAGE + '?market=denver-co');
   assert.match(await l.textContent('#ffg-title'), /Denver/);
@@ -102,14 +117,15 @@ const [PAGE, SHOTS] = process.argv.slice(2);
   assert.match(await part.textContent('#fresh-ffg'), /2 markets are using older files because the newest build failed for them: Columbus, OH; Denver, CO\./);
   assert.ok((await part.getAttribute('#fresh-ffg', 'class')).includes('warn'));
   // a stranger's invalid ?market= is ignored
-  const bad = await ctx.newPage(); await bad.goto(PAGE + '?market=%3Cscript%3E'); await bad.waitForSelector('#chosen:not([hidden])');   // falls back to the remembered market
+  const bad = await ctx.newPage(); await bad.goto(PAGE + '?market=%3Cscript%3E#ffg'); await bad.waitForSelector('#chosen:not([hidden])');   // falls back to the remembered market
   // phone: no sideways scrolling on any tab
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const q = await phone.newPage(); await q.goto(PAGE); await q.fill('#mq', 'houston'); await q.click('#mlist button');
   for (const t of ['ffg', 'records', 'river', 'astrographics', 'graph-maker', 'gridded-climo', 'tornado-counter', 'geotiff-to-kmz']) {
-    await q.click('#tab-' + t); const w = await q.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, t + ' scrollWidth ' + w);
+    await q.click('.grp[data-group=' + (['ffg', 'records', 'river'].includes(t) ? 'layers' : 'apps') + ']'); await q.click('#tab-' + t); const w = await q.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, t + ' scrollWidth ' + w);
   }
-  await q.click('#tab-ffg'); await q.screenshot({ path: SHOTS + '/public-phone.png', fullPage: true });
+  await q.click('.grp[data-group=apps]'); await q.screenshot({ path: SHOTS + '/public-phone-apps.png', fullPage: true });
+  await q.click('.grp[data-group=layers]'); await q.click('#tab-ffg'); await q.screenshot({ path: SHOTS + '/public-phone.png', fullPage: true });
   assert.deepStrictEqual(errors, [], 'no page errors');
   await browser.close();
   console.log('public page e2e OK');

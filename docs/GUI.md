@@ -141,3 +141,8 @@ rainfall data's own time (from the WPC file name) and turns red if that is over 
 The time is from each layer's `status.json`, which only a successful run writes (a failed run is not deployed over it).
 The FFG line also names any markets whose files failed to render in the last build ("N markets are using older files ...", from `failed` in
 `ffg/status.json`): their last good files are still served, so the box turns light red but the headline time stays green.
+
+**Navigation (public page, Nov 29):** a two-way switch above the tabs, **Layers for Max** (Flash flood guidance, Record dots, River flood dots) and
+**Apps** (one tab per app in `content/apps.json`). Only the chosen group's tabs show; each group remembers its last tab, and the device remembers
+the last tab it opened. Deep links (`#ffg`, `#record-dots`, `#river-flood-dots`, `#<app id>`) open the right group. Arrow keys, Home and End move within
+the group. On phones the tab row scrolls sideways with a fade at the edge instead of wrapping. A tab's group is set in `tools/build_index.py` (`tab(..., group)`).

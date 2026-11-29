@@ -33,7 +33,12 @@ input[type=search]{font:inherit;color:var(--ink);background:var(--panel);border:
 .fresh.warn{background:var(--warn-bg)}
 .fresh .dot{display:inline-block;width:.7em;height:.7em;border-radius:50%;background:#2e9e4f;margin-right:.5em}
 .fresh .sub{display:block;font-weight:400;font-size:.85rem;color:var(--muted)}
-[role=tablist]{display:flex;flex-wrap:wrap;gap:.25rem;margin-top:1.25rem;border-bottom:1px solid var(--line)}
+.groups{display:inline-flex;margin-top:1.25rem;border:1px solid var(--line);border-radius:999px;background:var(--tab);padding:3px;gap:2px}
+.grp{font:inherit;color:var(--ink);background:none;border:0;border-radius:999px;padding:.4rem 1.1rem;cursor:pointer}
+.grp[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.grp:focus-visible,[role=tab]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[role=tablist]{display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.75rem;border-bottom:1px solid var(--line)}
+[role=tab][hidden]{display:none}
 [role=tab]{font:inherit;color:var(--ink);background:var(--tab);border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;padding:.5rem 1rem;cursor:pointer;margin-bottom:-1px}
 [role=tab][aria-selected=true]{background:var(--panel);font-weight:600}
 [role=tabpanel]{background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 8px 8px;padding:1rem 1.1rem 1.2rem}
@@ -54,14 +59,17 @@ table.urls td.url{width:100%}
 .appdoc em,.mdoc em{color:var(--muted);font-size:.9rem}
 .help{margin-top:1.5rem;border-top:1px solid var(--line);padding-top:1rem}.help h2{margin-top:0}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:6px 14px;border-radius:6px;font-size:.9rem}
-@media (max-width:520px){main{padding:1rem 12px 3rem}[role=tabpanel]{padding:.9rem .7rem}table.urls td.url{display:none}}
+@media (max-width:520px){main{padding:1rem 12px 3rem}[role=tabpanel]{padding:.9rem .7rem}table.urls td.url{display:none}
+[role=tablist]{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}[role=tablist]::-webkit-scrollbar{display:none}[role=tab]{flex:0 0 auto;white-space:nowrap;padding:.5rem .8rem}
+[role=tablist].more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}}
 </style>
 </head>
 <body>
 <main>
 <h1>Max tools</h1>
 <p class="muted">Layer addresses for Max (add them as KML layers; they never change) and our web apps.</p>
-<div role="tablist" aria-label="Max tools"><!--TABS--></div>
+<div class="groups" role="group" aria-label="Show"><button type="button" class="grp" data-group="layers" aria-pressed="true">Layers for Max</button><button type="button" class="grp" data-group="apps" aria-pressed="false">Apps</button></div>
+<div role="tablist" aria-label="Max tools" id="tablist"><!--TABS--></div>
 
 <div role="tabpanel" id="panel-ffg" aria-labelledby="tab-ffg">
   <div class="fresh" id="fresh-ffg" role="status">Checking when this layer was last updated...</div>

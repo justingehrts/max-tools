@@ -100,22 +100,37 @@
 
   // ---------------------------------------------------------------- tabs
   var tabs = [].slice.call(document.querySelectorAll('[role=tab]'));
+  var groupBtns = [].slice.call(document.querySelectorAll('.grp'));
+  var tablist = $('tablist'), TABSTORE = 'maxtools.public.tab', lastInGroup = {};
   function tabFromHash() { return tabs.filter(function (t) { return '#' + t.getAttribute('data-hash') === location.hash; })[0]; }
+  function inGroup(g) { return tabs.filter(function (t) { return t.getAttribute('data-group') === g; }); }
+  function fadeHint() { tablist.classList.toggle('more', tablist.scrollWidth > tablist.clientWidth + tablist.scrollLeft + 4); }
   function showTab(t, focus) {
+    var g = t.getAttribute('data-group'); lastInGroup[g] = t;
+    groupBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-group') === g ? 'true' : 'false'); });
     tabs.forEach(function (x) {
-      var on = x === t; x.setAttribute('aria-selected', on ? 'true' : 'false'); x.tabIndex = on ? 0 : -1;
+      var on = x === t; x.hidden = x.getAttribute('data-group') !== g;
+      x.setAttribute('aria-selected', on ? 'true' : 'false'); x.tabIndex = on ? 0 : -1;
       $(x.getAttribute('aria-controls')).hidden = !on;
     });
     if (focus) t.focus();
+    try { tablist.scrollLeft = Math.max(0, t.offsetLeft - 12); } catch (e) { /* ignore */ }
+    fadeHint();
     try { history.replaceState(null, '', location.pathname + location.search + '#' + t.getAttribute('data-hash')); } catch (e) { /* file:// etc. */ }
+    try { localStorage.setItem(TABSTORE, t.getAttribute('data-hash')); } catch (e) { /* private mode etc. */ }
   }
-  tabs.forEach(function (t, i) {
+  groupBtns.forEach(function (b) {
+    b.addEventListener('click', function () { var g = b.getAttribute('data-group'); showTab(lastInGroup[g] || inGroup(g)[0]); });
+  });
+  tabs.forEach(function (t) {
     t.addEventListener('click', function () { showTab(t); });
     t.addEventListener('keydown', function (ev) {
-      var k = ev.key, j = k === 'ArrowRight' ? i + 1 : k === 'ArrowLeft' ? i - 1 : k === 'Home' ? 0 : k === 'End' ? tabs.length - 1 : null;
-      if (j === null) return; ev.preventDefault(); showTab(tabs[(j + tabs.length) % tabs.length], true);
+      var mine = inGroup(t.getAttribute('data-group')), i = mine.indexOf(t), k = ev.key;
+      var j = k === 'ArrowRight' ? i + 1 : k === 'ArrowLeft' ? i - 1 : k === 'Home' ? 0 : k === 'End' ? mine.length - 1 : null;
+      if (j === null) return; ev.preventDefault(); showTab(mine[(j + mine.length) % mine.length], true);
     });
   });
+  tablist.addEventListener('scroll', fadeHint); window.addEventListener('resize', fadeHint);
 
   // ---------------------------------------------------------------- record dots (the same for everyone)
   $('rec-pattern').textContent = CFG.recordsBase + '/D<day>_<TYPE>.kmz';
@@ -170,6 +185,7 @@
   var fromLink = (new URLSearchParams(location.search).get('market') || '').toLowerCase();   // sent by the private configurator
   var remembered = byId[fromLink] ? fromLink : store(true);
   if (remembered && byId[remembered]) chooseMarket(remembered); else showPicker();
-  showTab(tabFromHash() || tabs[0]);
+  var savedTab = null; try { savedTab = localStorage.getItem(TABSTORE); } catch (e) { /* ignore */ }
+  showTab(tabFromHash() || tabs.filter(function (x) { return x.getAttribute('data-hash') === savedTab; })[0] || tabs[0]);
   loadStatus(); setInterval(loadStatus, 5 * 60 * 1000);
 })();
