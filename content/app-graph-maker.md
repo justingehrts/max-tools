@@ -107,7 +107,7 @@ The tabs on the right apply to every chart type; some recipes add their own opti
 - Text, axis lines, data labels and call-outs are always WI Navy, because Max's background is white.
 
 **Labels**
-- **Show values on the chart** prints each value on its bar or point. **Data label size** sets the text size; there is one font, set by the app, so there is no font menu.
+- **Show values on the chart** prints each value on its bar or point. For bars, **Label position** (it appears once values are on) puts the number past the end of the bar or inside it. **Data label size** sets the text size; there is one font, set by the app, so there is no font menu.
 - **Values are** Numbers or Dates. Dates (for example a last-frost date per year) show as "Oct 18"; this is picked automatically when you paste or import dates.
 - **Decimal places:** Auto (up to 3 decimals, dropping trailing zeros), or exactly 0, 1, 2 or 3.
 - **Prefix and Suffix** add symbols such as $, a degree sign, % or " (inches). **Prefix and suffix on the Y axis too** repeats them on the value axis. **Thousands separator** shows 1,000 instead of 1000.
