@@ -98,6 +98,161 @@
     });
   })();
 
+
+  // ---------------------------------------------------------------- probabilistic precipitation (own repo + Pages site: nws-prob-precip)
+  // Fixed addresses <pppBase>/co/<24hr|48hr>/<product>/12z_dayN.kmz. A KMZ is a zip holding one .kml of colored polygons (KML colors are aabbggrr).
+  // The preview fetches the selected KMZ, unzips it here, and draws the polygons with Leaflet (loaded from a CDN when the tab is first opened).
+  var LEAFLET = { js: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js', jsHash: 'sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH',
+                  css: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css', cssHash: 'sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H' };
+  var TILES = { base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+                ref: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+                attr: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ' };
+  var PPP_HAZ = { snow: { label: 'Snow', amounts: ['2', '4', '6', '8'] }, rain: { label: 'Rain', amounts: ['0p25', '0p50', '1', '2'] }, ice: { label: 'Ice (freezing rain)', amounts: ['0p01', '0p10', '0p25'] } };
+  var PPP_WIN = [['24hr', '12z_day1', '24 hours'], ['24hr', '12z_day2', '24 hours'], ['48hr', '12z_day2', '48 hours']];
+  var ppp = { haz: 'snow', prod: 'expected', win: 0, status: null, map: null, layer: null, items: [], token: 0, opened: false, leaflet: null };
+  function pppSlug(haz, prod) { return prod === 'expected' ? haz + '_expected' : haz + '_prob_gt_' + prod + 'in'; }
+  function pppAmt(a) { return a.replace('p', '.'); }
+  function pppUrl(haz, prod, w) { var W = PPP_WIN[w]; return CFG.pppBase + '/co/' + W[0] + '/' + pppSlug(haz, prod) + '/' + W[1] + '.kmz'; }
+  function pppWinText(w) {
+    var W = PPP_WIN[w], s = ppp.status && ppp.status.windows && ppp.status.windows[W[0]] && ppp.status.windows[W[0]][W[1]];
+    if (ppp.status && !s) return W[2] + ' (none this cycle)';
+    if (!s) return W[2] + ' ending 12Z day ' + W[1].slice(-1);
+    var d = new Date(s.endsUtc); return W[2] + ' ending ' + (isNaN(d) ? s.endsUtc : d.toLocaleString([], { weekday: 'short', hour: 'numeric' }));
+  }
+  function pppFill(sel, rows, value) {
+    sel.textContent = '';
+    rows.forEach(function (r) { var o = document.createElement('option'); o.value = r[0]; o.textContent = r[1]; sel.appendChild(o); });
+    sel.value = value;
+  }
+  function pppControls() {
+    pppFill($('ppp-haz'), Object.keys(PPP_HAZ).map(function (h) { return [h, PPP_HAZ[h].label]; }), ppp.haz);
+    var prods = [['expected', 'Expected amount']].concat(PPP_HAZ[ppp.haz].amounts.map(function (a) { return [a, 'Chance of ' + pppAmt(a) + ' in or more']; }));
+    if (!prods.some(function (p) { return p[0] === ppp.prod; })) ppp.prod = 'expected';
+    pppFill($('ppp-prod'), prods, ppp.prod);
+    pppFill($('ppp-win'), PPP_WIN.map(function (w, i) { return [String(i), pppWinText(i)]; }), String(ppp.win));
+    var url = pppUrl(ppp.haz, ppp.prod, ppp.win);
+    $('ppp-url').textContent = url; $('ppp-copy').setAttribute('data-copy', url); $('ppp-copy').setAttribute('data-what', 'the probabilistic precip link');
+    var W = PPP_WIN[ppp.win], none = ppp.status && !(ppp.status.windows && ppp.status.windows[W[0]] && ppp.status.windows[W[0]][W[1]]);
+    $('ppp-note').textContent = none ? 'This period has no forecast in the current cycle, so the address returns an empty layer (nothing is drawn) until one exists.' : '';
+  }
+  function pppAll() {
+    var t = $('ppp-all'); if (t.childNodes.length) return;
+    Object.keys(PPP_HAZ).forEach(function (h) {
+      ['expected'].concat(PPP_HAZ[h].amounts).forEach(function (p) {
+        PPP_WIN.forEach(function (W, w) {
+          var url = pppUrl(h, p, w), tr = document.createElement('tr'), th = document.createElement('th'), td = document.createElement('td'), tb = document.createElement('td'), b = document.createElement('button');
+          th.textContent = PPP_HAZ[h].label + ' - ' + (p === 'expected' ? 'expected' : pppAmt(p) + ' in or more') + ' - ' + PPP_WIN[w][2] + (w === 1 ? ' (day 2)' : w === 0 ? ' (day 1)' : ' (day 2)');
+          td.className = 'url'; td.textContent = url; b.type = 'button'; b.className = 'small'; b.textContent = 'Copy'; b.setAttribute('data-copy', url); b.setAttribute('data-what', 'the address');
+          b.setAttribute('aria-label', 'Copy ' + th.textContent); tb.appendChild(b); tr.appendChild(th); tr.appendChild(td); tr.appendChild(tb); t.appendChild(tr);
+        });
+      });
+    });
+  }
+  function pppEnsureLeaflet() {
+    if (ppp.leaflet) return ppp.leaflet;
+    ppp.leaflet = new Promise(function (resolve, reject) {
+      if (window.L && window.L.map) return resolve();
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = LEAFLET.css; l.integrity = LEAFLET.cssHash; l.crossOrigin = 'anonymous'; document.head.appendChild(l);
+      var s = document.createElement('script'); s.src = LEAFLET.js; s.integrity = LEAFLET.jsHash; s.crossOrigin = 'anonymous';
+      s.onload = function () { resolve(); }; s.onerror = function () { ppp.leaflet = null; reject(new Error('map library')); }; document.head.appendChild(s);
+    });
+    return ppp.leaflet;
+  }
+  function pppMap() {
+    if (ppp.map) { ppp.map.invalidateSize(); return ppp.map; }
+    var m = window.L.map('ppp-map', { preferCanvas: true, worldCopyJump: false }).setView([38.5, -96], 4);
+    window.L.tileLayer(TILES.base, { attribution: TILES.attr, maxZoom: 10 }).addTo(m);
+    m.createPane('pppLabels'); m.getPane('pppLabels').style.zIndex = 650; m.getPane('pppLabels').style.pointerEvents = 'none';
+    window.L.tileLayer(TILES.ref, { pane: 'pppLabels', maxZoom: 10 }).addTo(m);
+    ppp.map = m; return m;
+  }
+  // Read the first file of a zip (a KMZ holds one .kml) with the browser's own inflate; no library needed.
+  function pppUnzip(buf) {
+    var v = new DataView(buf), n = v.byteLength, i = n - 22;
+    for (; i >= 0 && v.getUint32(i, true) !== 0x06054b50; i--) { /* find the end-of-central-directory record */ }
+    if (i < 0) throw new Error('not a zip file');
+    var cd = v.getUint32(i + 16, true);
+    if (v.getUint32(cd, true) !== 0x02014b50) throw new Error('bad zip directory');
+    var method = v.getUint16(cd + 10, true), csize = v.getUint32(cd + 20, true), lo = v.getUint32(cd + 42, true);
+    if (v.getUint32(lo, true) !== 0x04034b50) throw new Error('bad zip entry');
+    var start = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), data = new Uint8Array(buf, start, csize);
+    if (method === 0) return Promise.resolve(new TextDecoder().decode(data));
+    if (method !== 8 || typeof DecompressionStream === 'undefined') return Promise.reject(new Error('this browser cannot unzip the file'));
+    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  }
+  function pppParse(kml) {
+    var doc = new DOMParser().parseFromString(kml, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('could not read the layer');
+    var colors = {}, styles = doc.getElementsByTagName('Style'), k, out = [];
+    function bgr(c) { c = String(c || '').trim(); return /^[0-9a-fA-F]{8}$/.test(c) ? '#' + c.slice(6, 8) + c.slice(4, 6) + c.slice(2, 4) : '#888888'; }
+    for (k = 0; k < styles.length; k++) { var cn = styles[k].getElementsByTagName('color')[0]; if (cn) colors[styles[k].getAttribute('id')] = bgr(cn.textContent); }
+    function ring(node) {
+      var c = node && node.getElementsByTagName('coordinates')[0]; if (!c) return null;
+      var pts = c.textContent.trim().split(/\s+/), r = [];
+      for (var q = 0; q < pts.length; q++) { var p = pts[q].split(','), lo = parseFloat(p[0]), la = parseFloat(p[1]); if (isFinite(lo) && isFinite(la)) r.push([la, lo]); }
+      return r.length > 2 ? r : null;
+    }
+    var pms = doc.getElementsByTagName('Placemark');
+    for (k = 0; k < pms.length; k++) {
+      var pm = pms[k], su = pm.getElementsByTagName('styleUrl')[0], nm = pm.getElementsByTagName('name')[0], ds = pm.getElementsByTagName('description')[0];
+      var polys = pm.getElementsByTagName('Polygon');
+      for (var pi = 0; pi < polys.length; pi++) {
+        var outer = ring(polys[pi].getElementsByTagName('outerBoundaryIs')[0]); if (!outer) continue;
+        var rings = [outer], inner = polys[pi].getElementsByTagName('innerBoundaryIs');
+        for (var ii = 0; ii < inner.length; ii++) { var h = ring(inner[ii]); if (h) rings.push(h); }
+        out.push({ name: nm ? nm.textContent : '', desc: ds ? ds.textContent : '', color: colors[su ? su.textContent.replace('#', '') : ''] || '#888888', rings: rings });
+      }
+    }
+    return out;
+  }
+  function pppLegend(items) {
+    var seen = {}, rows = [], ul = $('ppp-legend'); ul.textContent = '';
+    items.forEach(function (it) { var key = it.name + '|' + it.color; if (!seen[key]) { seen[key] = 1; rows.push(it); } });
+    rows.sort(function (a, b) { return (parseFloat(a.name) || 0) - (parseFloat(b.name) || 0); });
+    rows.forEach(function (it) { var li = document.createElement('li'), sw = document.createElement('i'), tx = document.createElement('span'); sw.style.background = it.color; tx.textContent = it.name; li.appendChild(sw); li.appendChild(tx); ul.appendChild(li); });
+  }
+  function pppDraw(items) {
+    if (ppp.layer) { ppp.map.removeLayer(ppp.layer); ppp.layer = null; }
+    var L = window.L, rend = L.canvas({ padding: 0.3 }), op = parseFloat($('ppp-op').value) || 0.8, g = L.layerGroup();
+    items.forEach(function (it) {
+      var poly = L.polygon(it.rings, { renderer: rend, stroke: false, fillColor: it.color, fillOpacity: op });
+      poly.on('click', function (e) { var d = document.createElement('div'); d.textContent = it.name; L.popup().setLatLng(e.latlng).setContent(d).openOn(ppp.map); });
+      g.addLayer(poly);
+    });
+    g.addTo(ppp.map); ppp.layer = g;
+  }
+  function pppLoad() {
+    var my = ++ppp.token, st = $('ppp-status'), url = pppUrl(ppp.haz, ppp.prod, ppp.win);
+    st.textContent = 'Loading the layer...'; $('ppp-legend').textContent = '';
+    pppEnsureLeaflet().then(function () { if (my !== ppp.token) return; pppMap(); return fetch(url, { cache: 'no-cache' }); }).then(function (r) {
+      if (!r || my !== ppp.token) return null; if (!r.ok) throw new Error('the layer could not be loaded (' + r.status + ')'); return r.arrayBuffer();
+    }).then(function (buf) { return buf && my === ppp.token ? pppUnzip(buf) : null; }).then(function (kml) {
+      if (kml === null || my !== ppp.token) return;
+      var items = pppParse(kml); ppp.items = items; pppDraw(items); pppLegend(items);
+      if (!items.length) { st.textContent = 'Nothing is forecast for this layer in the current cycle (an empty layer: Max shows nothing).'; return; }
+      var m = /ValidEnd\s+(\d{4}-\d\d-\d\d) (\d\d:\d\d)/.exec(items[0].desc), when = '';
+      if (m) { var d = new Date(m[1] + 'T' + m[2] + ':00Z'); when = ' Valid until ' + d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' }) + '.'; }
+      st.textContent = items.length.toLocaleString() + ' areas.' + when + ' Click an area for its value.';
+    }).catch(function (e) { if (my === ppp.token) st.textContent = 'Preview unavailable: ' + (e && e.message ? e.message : 'unknown error') + '. The address itself still works.'; });
+  }
+  function pppOpen() {
+    if (!ppp.opened) { ppp.opened = true; pppLoad(); } else if (ppp.map) { ppp.map.invalidateSize(); }
+  }
+  function pppChanged() { pppControls(); pppLoad(); }
+  $('ppp-haz').addEventListener('change', function () { ppp.haz = this.value; ppp.prod = 'expected'; pppChanged(); });
+  $('ppp-prod').addEventListener('change', function () { ppp.prod = this.value; pppChanged(); });
+  $('ppp-win').addEventListener('change', function () { ppp.win = parseInt(this.value, 10) || 0; pppChanged(); });
+  $('ppp-op').addEventListener('input', function () { var v = parseFloat(this.value) || 0.8; if (ppp.layer) ppp.layer.eachLayer(function (l) { l.setStyle({ fillOpacity: v }); }); });
+  $('ppp-all-d').addEventListener('toggle', function () { if (this.open) pppAll(); });
+  pppControls();
+  fetchJson(CFG.pppBase + '/status.json').then(function (st) {
+    ppp.status = st; pppControls();
+    var extra = [];
+    if (st && st.cycleUtc) { var cd = new Date(st.cycleUtc); extra.push('Forecast cycle ' + String(st.cycle || '').slice(-2) + 'Z' + (isNaN(cd) ? '' : ', ' + cd.toLocaleString([], { month: 'short', day: 'numeric' }))); }
+    if (st && st.missing && st.missing.length) extra.push(st.missing.length + ' of ' + ((st.files || []).length || '') + ' layers are empty this cycle (nothing forecast).');
+    showFresh('fresh-ppp', st && st.generatedUtc, LIB.STALE_AFTER.ppp, extra);
+  });
+
   // ---------------------------------------------------------------- tabs
   var tabs = [].slice.call(document.querySelectorAll('[role=tab]'));
   var groupBtns = [].slice.call(document.querySelectorAll('.grp'));
@@ -114,6 +269,7 @@
       $(x.getAttribute('aria-controls')).hidden = !on;
     });
     if (focus) t.focus();
+    if (t.id === 'tab-ppp') pppOpen();
     try { tablist.scrollLeft = Math.max(0, t.offsetLeft - 12); } catch (e) { /* ignore */ }
     fadeHint();
     try { history.replaceState(null, '', location.pathname + location.search + '#' + t.getAttribute('data-hash')); } catch (e) { /* file:// etc. */ }

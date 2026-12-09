@@ -146,3 +146,11 @@ The FFG line also names any markets whose files failed to render in the last bui
 **Apps** (one tab per app in `content/apps.json`). Only the chosen group's tabs show; each group remembers its last tab, and the device remembers
 the last tab it opened. Deep links (`#ffg`, `#record-dots`, `#river-flood-dots`, `#<app id>`) open the right group. Arrow keys, Home and End move within
 the group. On phones the tab row scrolls sideways with a fade at the edge instead of wrapping. A tab's group is set in `tools/build_index.py` (`tab(..., group)`).
+
+**Probabilistic precip tab (Dec 9):** a fourth tab in the Layers for Max group for the `nws-prob-precip` repo's Pages site (`PPP_BASE` in
+`tools/build_index.py`): hazard / product / period menus, the fixed address with Copy, "All addresses" (42), a freshness line (3 h) with the
+forecast cycle, and a **Leaflet preview** that fetches the selected KMZ in the browser, unzips it (browser inflate, no library), and draws the
+polygons with each Placemark's own color on a light Esri basemap. Leaflet 1.9.4 loads from cdnjs (pinned with SRI hashes) when the tab is first
+opened; tiles come from Esri's public Canvas tile service. These are the page's only outside script/tile requests. An empty KMZ shows "nothing is
+forecast". Tests use local copies (`tests/vendor/leaflet`, `tests/fixtures/ppp`).
+

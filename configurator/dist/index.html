@@ -280,7 +280,7 @@ var LIB = (function () {
   }
   function isStale(isoUtc, nowMs) { return !(hoursOld(isoUtc, nowMs) <= STALE_HOURS); }
   // The public page flags each layer as outdated after its own number of hours.
-  var STALE_AFTER = { ffg: 3, records: 12, river: 2 };
+  var STALE_AFTER = { ffg: 3, records: 12, river: 2, ppp: 3 };
   var FFG_DATA_STALE_HOURS = 9;        // the source file itself (WPC / IEM) is this old: the source has stalled even though we keep rebuilding
   /** "32 min ago", "5 hours ago", "2 days ago" */
   function agoText(hours) {

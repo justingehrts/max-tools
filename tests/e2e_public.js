@@ -2,12 +2,25 @@
 'use strict';
 const { chromium } = require('playwright');
 const assert = require('assert');
+const fs = require('fs'), path = require('path');
 const [PAGE, SHOTS] = process.argv.slice(2);
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  // the nws-prob-precip site is another repo: answer its status file and KMZs from fixtures; Leaflet and the basemap tiles come from local copies
+  const PPPB = 'https://justingehrts.github.io/nws-prob-precip', FIXD = path.join(__dirname, 'fixtures', 'ppp'), VEND = path.join(__dirname, 'vendor', 'leaflet');
+  const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const iso = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  await ctx.route(PPPB + '/status.json', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({
+    generatedUtc: iso(), cycle: '2026120911', cycleUtc: '2026-12-09T11:00Z', region: 'co', files: new Array(42).fill('x'), missing: ['co/24hr/ice_expected/12z_day1.kmz'],
+    windows: { '24hr': { '12z_day1': { fhour: 25, endsUtc: '2026-12-10T12:00Z' }, '12z_day2': { fhour: 49, endsUtc: '2026-12-11T12:00Z' } }, '48hr': { '12z_day2': null } } }) }));
+  await ctx.route(PPPB + '/co/**', r => r.fulfill({ status: 200, contentType: 'application/vnd.google-earth.kmz', headers: { 'access-control-allow-origin': '*' },
+    body: fs.readFileSync(path.join(FIXD, /ice_/.test(r.request().url()) ? 'empty.kmz' : 'snow.kmz')) }));
+  await ctx.route('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/*', r => { const css = r.request().url().endsWith('.css');
+    r.fulfill({ status: 200, contentType: css ? 'text/css' : 'application/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(VEND, css ? 'leaflet.css' : 'leaflet.js')) }); });
+  await ctx.route('https://server.arcgisonline.com/**', r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
   // the daily-record-dots site is another repo too: answer its status file here
   await ctx.route('https://justingehrts.github.io/daily-record-dots/status.json', r => r.fulfill({ status: 200, contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ generatedUtc: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), kmz: 28 }) }));
@@ -67,7 +80,7 @@ const [PAGE, SHOTS] = process.argv.slice(2);
   await p.click('#panel-river tr:nth-child(2) button[data-copy]'); assert.strictEqual(await p.evaluate(() => navigator.clipboard.readText()), 'https://justingehrts.github.io/river-flood-dots/forecast_rivers.kmz');
   // every app tab, with a link out and loaded screenshots
   // two groups: only the chosen group's tabs show; each group remembers its last tab
-  assert.deepStrictEqual(await p.$$eval('[role=tab]:not([hidden])', t => t.map(x => x.id)), ['tab-ffg', 'tab-records', 'tab-river']);
+  assert.deepStrictEqual(await p.$$eval('[role=tab]:not([hidden])', t => t.map(x => x.id)), ['tab-ffg', 'tab-records', 'tab-river', 'tab-ppp']);
   await p.click('.grp[data-group=apps]');
   assert.deepStrictEqual(await p.$$eval('[role=tab]:not([hidden])', t => t.map(x => x.id)), ['tab-astrographics', 'tab-graph-maker', 'tab-gridded-climo', 'tab-tornado-counter', 'tab-geotiff-to-kmz']);
   assert.strictEqual(await p.getAttribute('.grp[data-group=apps]', 'aria-pressed'), 'true');
@@ -85,6 +98,28 @@ const [PAGE, SHOTS] = process.argv.slice(2);
   assert.strictEqual(await p.evaluate(() => document.querySelector('[aria-selected=true]').id), 'tab-river');
   await p.click('.grp[data-group=apps]'); assert.strictEqual(await p.evaluate(() => document.querySelector('[aria-selected=true]').id), 'tab-graph-maker');
   await p.click('.grp[data-group=layers]'); await p.focus('#tab-river'); await p.keyboard.press('Home'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'tab-ffg');
+  // probabilistic precip: fixed addresses, a Leaflet preview of the real KMZ (fixtures), the empty-layer case, and the full address list
+  await p.click('#tab-ppp');
+  await p.waitForFunction(() => /areas\./.test(document.getElementById('ppp-status').textContent));
+  assert.match(await p.textContent('#ppp-status'), /^3 areas\. Valid until/);
+  assert.strictEqual(await p.$$eval('#ppp-legend li', l => l.length), 2);                                  // two distinct (name, color) pairs
+  assert.ok(await p.$('#ppp-map canvas'), 'Leaflet drew the polygons on a canvas');
+  assert.strictEqual(await p.textContent('#ppp-url'), PPPB + '/co/24hr/snow_expected/12z_day1.kmz');
+  await p.click('#ppp-copy'); assert.strictEqual(await p.evaluate(() => navigator.clipboard.readText()), PPPB + '/co/24hr/snow_expected/12z_day1.kmz');
+  assert.match(await p.textContent('#ppp-win option:first-child'), /^24 hours ending /);
+  assert.match(await p.textContent('#ppp-win option:nth-child(3)'), /48 hours \(none this cycle\)/);
+  await p.selectOption('#ppp-prod', '4'); assert.strictEqual(await p.textContent('#ppp-url'), PPPB + '/co/24hr/snow_prob_gt_4in/12z_day1.kmz');
+  await p.selectOption('#ppp-win', '2'); assert.strictEqual(await p.textContent('#ppp-url'), PPPB + '/co/48hr/snow_prob_gt_4in/12z_day2.kmz');
+  assert.match(await p.textContent('#ppp-note'), /no forecast in the current cycle/);
+  await p.selectOption('#ppp-haz', 'ice');                                                                  // product falls back to the expected amount; the fixture is an empty KMZ
+  assert.strictEqual(await p.textContent('#ppp-url'), PPPB + '/co/48hr/ice_expected/12z_day2.kmz');
+  await p.waitForFunction(() => /Nothing is forecast/.test(document.getElementById('ppp-status').textContent));
+  assert.strictEqual(await p.$$eval('#ppp-legend li', l => l.length), 0);
+  assert.ok(!(await p.getAttribute('#fresh-ppp', 'class')).includes('bad'), await p.textContent('#fresh-ppp'));
+  assert.match(await p.textContent('#fresh-ppp'), /Forecast cycle 11Z/);
+  await p.click('#ppp-all-d summary'); await p.waitForFunction(() => document.querySelectorAll('#ppp-all tr').length === 42);
+  assert.strictEqual(await p.$$eval('#ppp-all button[data-copy]', b => b.length), 42);
+  await p.click('.grp[data-group=layers]'); await p.click('#tab-ffg');
   const d = await ctx.newPage(); await d.goto(PAGE + (PAGE.includes('#') ? '' : '#record-dots'));
   assert.strictEqual(await d.evaluate(() => document.querySelector('[aria-selected=true]').id), 'tab-records');
   const da = await ctx.newPage(); await da.goto(PAGE + '#tornado-counter');                                                          // a deep link to an app opens the Apps group
@@ -121,8 +156,8 @@ const [PAGE, SHOTS] = process.argv.slice(2);
   // phone: no sideways scrolling on any tab
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const q = await phone.newPage(); await q.goto(PAGE); await q.fill('#mq', 'houston'); await q.click('#mlist button');
-  for (const t of ['ffg', 'records', 'river', 'astrographics', 'graph-maker', 'gridded-climo', 'tornado-counter', 'geotiff-to-kmz']) {
-    await q.click('.grp[data-group=' + (['ffg', 'records', 'river'].includes(t) ? 'layers' : 'apps') + ']'); await q.click('#tab-' + t); const w = await q.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, t + ' scrollWidth ' + w);
+  for (const t of ['ffg', 'records', 'river', 'ppp', 'astrographics', 'graph-maker', 'gridded-climo', 'tornado-counter', 'geotiff-to-kmz']) {
+    await q.click('.grp[data-group=' + (['ffg', 'records', 'river', 'ppp'].includes(t) ? 'layers' : 'apps') + ']'); await q.click('#tab-' + t); const w = await q.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, t + ' scrollWidth ' + w);
   }
   await q.click('.grp[data-group=apps]'); await q.screenshot({ path: SHOTS + '/public-phone-apps.png', fullPage: true });
   await q.click('.grp[data-group=layers]'); await q.click('#tab-ffg'); await q.screenshot({ path: SHOTS + '/public-phone.png', fullPage: true });

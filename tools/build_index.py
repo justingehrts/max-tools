@@ -19,6 +19,7 @@ import apps as apps_mod, expected, registry
 
 RECORDS_BASE = 'https://justingehrts.github.io/daily-record-dots'    # the daily-record-dots repo's own Pages site
 RIVER_BASE = 'https://justingehrts.github.io/river-flood-dots'      # the river-flood-dots repo's own Pages site
+PPP_BASE = 'https://justingehrts.github.io/nws-prob-precip'         # the nws-prob-precip repo's own Pages site (WPC probabilistic precip, fixed addresses)
 ROOT = Path(__file__).resolve().parent.parent      # where the page's own source lives (public/, configurator/src/lib.js)
 
 
@@ -64,7 +65,7 @@ def main():
     # Two groups: "layers" (addresses to copy into Max) and "apps" (tools to open). Only the chosen group's tabs show.
     def tab(tid, label, hash_, group):
         return (f'<button role="tab" id="tab-{tid}" data-hash="{hash_}" data-group="{group}" aria-controls="panel-{tid}" aria-selected="false">{e(label)}</button>')
-    tabs = tab('ffg', 'Flash flood guidance', 'ffg', 'layers') + tab('records', 'Record dots', 'record-dots', 'layers') + tab('river', 'River flood dots', 'river-flood-dots', 'layers')
+    tabs = tab('ffg', 'Flash flood guidance', 'ffg', 'layers') + tab('records', 'Record dots', 'record-dots', 'layers') + tab('river', 'River flood dots', 'river-flood-dots', 'layers') + tab('ppp', 'Probabilistic precip', 'prob-precip', 'layers')
     rec_help = docs.get('record-dots-in-max', '')
     rec_help_html = f'<section class="help mdoc">{rec_help}</section>' if rec_help else ''
     river_obs = f'{RIVER_BASE}/observed_rivers.kmz'
@@ -88,7 +89,25 @@ def main():
                    f'<a class="open-app" href="{e(ap_["url"])}" target="_blank" rel="noopener">Open {e(ap_["name"])}</a>'
                    f'<div class="appdoc">{body}</div></div>')
 
-    cfg = {'base': base, 'riverBase': RIVER_BASE, 'recordsBase': RECORDS_BASE, 'configuratorUrl': configurator_url,
+    ppp_help = docs.get('prob-precip', '')
+    panels += (
+        '<div role="tabpanel" id="panel-ppp" aria-labelledby="tab-ppp" hidden>'
+        '<div class="fresh" id="fresh-ppp" role="status">Checking when this layer was last updated...</div>'
+        '<h2>Probabilistic precipitation</h2>'
+        '<p class="muted">The NWS Weather Prediction Center\'s rain, snow and freezing rain forecasts for the lower 48, as the expected amount or the chance of '
+        'at least a given amount. Each address always shows the latest forecast cycle (updated every hour), so a Max layer never needs editing.</p>'
+        '<div class="ppp-controls">'
+        '<label>Hazard<select id="ppp-haz"></select></label>'
+        '<label>Product<select id="ppp-prod"></select></label>'
+        '<label>Period<select id="ppp-win"></select></label></div>'
+        '<table class="urls"><tr><th>Address</th><td class="url" id="ppp-url"></td><td><button type="button" class="small" id="ppp-copy" aria-label="Copy the address">Copy</button></td></tr></table>'
+        '<p class="muted" id="ppp-note"></p>'
+        '<div class="ppp-mapbar"><span id="ppp-status" role="status" class="muted">Open this tab to preview the layer.</span>'
+        '<label class="ppp-op">Opacity <input type="range" id="ppp-op" min="0.2" max="1" step="0.05" value="0.8" aria-label="Preview opacity"></label></div>'
+        '<div class="ppp-maprow"><div id="ppp-map" role="region" aria-label="Map preview of the selected layer"></div><ul id="ppp-legend" class="ppp-legend" aria-label="Legend"></ul></div>'
+        '<details id="ppp-all-d"><summary>All addresses</summary><table class="urls" id="ppp-all"></table></details>'
+        f'<div class="mdoc">{ppp_help}</div></div>')
+    cfg = {'base': base, 'pppBase': PPP_BASE, 'riverBase': RIVER_BASE, 'recordsBase': RECORDS_BASE, 'configuratorUrl': configurator_url,
            'markets': sorted(({'id': m['id'], 'name': m['name'], 'stations': m.get('stations', [])} for m in markets.values()), key=lambda m: m['name'])}
     safe = lambda s: s.replace('</', '<\\/')
     page = (ROOT / 'public' / 'template.html').read_text(encoding='utf-8')
